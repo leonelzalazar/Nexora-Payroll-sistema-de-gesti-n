@@ -1,0 +1,370 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado del usuario propietario y configuración fiscal de su empresa.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID de Firebase Auth del usuario propietario."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nombre del responsable de nómina."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "Correo electrónico verificado del propietario."
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Razón social o nombre de la empresa."
+        },
+        "companyTaxId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9.\\-\\s]*$",
+          "description": "Identificador fiscal (CUIT, RFC, NIT, RUC o CIF)."
+        },
+        "companyAddress": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180,
+          "description": "Domicilio legal que figura en los recibos de sueldo."
+        },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["ARS", "USD", "EUR", "MXN", "COP", "CLP", "PEN"],
+          "description": "Código ISO de la moneda para cálculos y comprobantes."
+        },
+        "defaultOvertimeRate": {
+          "type": "number",
+          "description": "Multiplicador por defecto para horas extras (entre 1 y 5)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo del servidor al crear el espacio."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo del servidor en la última actualización."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "email",
+        "companyName",
+        "companyTaxId",
+        "companyAddress",
+        "currencyCode",
+        "defaultOvertimeRate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Registro privado de un empleado con DNI, cargo, tarifa por hora y valores habituales de bonos y descuentos.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario de la cuenta."
+        },
+        "dni": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9.\\-]+$",
+          "description": "Documento nacional de identidad o identificador del empleado."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Nombre y apellido completo del empleado."
+        },
+        "role": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Cargo o puesto laboral."
+        },
+        "department": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Área o departamento al que pertenece."
+        },
+        "hourlyRate": {
+          "type": "number",
+          "description": "Valor salarial base por hora (0 a 10,000,000)."
+        },
+        "defaultHours": {
+          "type": "number",
+          "description": "Horas regulares habituales por período (0 a 744)."
+        },
+        "defaultBonus": {
+          "type": "number",
+          "description": "Bono habitual sugerido al liquidar (0 a 100,000,000)."
+        },
+        "defaultDeduction": {
+          "type": "number",
+          "description": "Descuento habitual sugerido al liquidar (0 a 100,000,000)."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "pattern": "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "Correo de contacto opcional del empleado."
+        },
+        "hireDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Fecha de ingreso opcional en formato YYYY-MM-DD."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"],
+          "description": "Estado laboral del empleado."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400,
+          "description": "Observaciones internas opcionales."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de alta registrada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última modificación registrada por el servidor."
+        }
+      },
+      "required": [
+        "ownerId",
+        "dni",
+        "fullName",
+        "role",
+        "department",
+        "hourlyRate",
+        "defaultHours",
+        "defaultBonus",
+        "defaultDeduction",
+        "email",
+        "hireDate",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PayrollReceipt": {
+      "title": "PayrollReceipt",
+      "description": "Liquidación de sueldo y recibo oficial inmutable emitido para un empleado en un período mensual.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario de la cuenta."
+        },
+        "receiptNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Número único de comprobante (ej. REC-202612-0001)."
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID del empleado liquidado en la subcolección employees."
+        },
+        "employeeDni": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9.\\-]+$",
+          "description": "Copia del DNI del empleado al momento de la emisión."
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Copia del nombre completo del empleado al emitir."
+        },
+        "employeeRole": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Copia del cargo del empleado al emitir."
+        },
+        "employeeDepartment": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Copia del departamento del empleado al emitir."
+        },
+        "period": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+          "description": "Período mensual liquidado en formato YYYY-MM."
+        },
+        "paymentDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Fecha de pago o emisión en formato YYYY-MM-DD."
+        },
+        "hourlyRate": {
+          "type": "number",
+          "description": "Valor por hora aplicado."
+        },
+        "regularHours": {
+          "type": "number",
+          "description": "Cantidad de horas regulares trabajadas."
+        },
+        "overtimeHours": {
+          "type": "number",
+          "description": "Cantidad de horas extras trabajadas."
+        },
+        "overtimeMultiplier": {
+          "type": "number",
+          "description": "Factor multiplicador de horas extras (ej. 1.5 o 2)."
+        },
+        "bonus": {
+          "type": "number",
+          "description": "Monto total de bonificaciones adicionales."
+        },
+        "bonusConcept": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140,
+          "description": "Descripción o concepto del bono."
+        },
+        "deduction": {
+          "type": "number",
+          "description": "Monto total de descuentos y retenciones (<= grossPay)."
+        },
+        "deductionConcept": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140,
+          "description": "Descripción o concepto de las deducciones."
+        },
+        "regularPay": {
+          "type": "number",
+          "description": "Subtotal de horas regulares (hourlyRate * regularHours)."
+        },
+        "overtimePay": {
+          "type": "number",
+          "description": "Subtotal de horas extras (hourlyRate * overtimeHours * overtimeMultiplier)."
+        },
+        "grossPay": {
+          "type": "number",
+          "description": "Sueldo bruto total (regularPay + overtimePay + bonus)."
+        },
+        "netPay": {
+          "type": "number",
+          "description": "Sueldo neto a cobrar (grossPay - deduction)."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400,
+          "description": "Observaciones o motivo de anulación del comprobante."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["issued", "paid", "void"],
+          "description": "Estado del recibo: emitido, pagado o anulado (estado terminal)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de emisión asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "ownerId",
+        "receiptNumber",
+        "employeeId",
+        "employeeDni",
+        "employeeName",
+        "employeeRole",
+        "employeeDepartment",
+        "period",
+        "paymentDate",
+        "hourlyRate",
+        "regularHours",
+        "overtimeHours",
+        "overtimeMultiplier",
+        "bonus",
+        "bonusConcept",
+        "deduction",
+        "deductionConcept",
+        "regularPay",
+        "overtimePay",
+        "grossPay",
+        "netPay",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Documento privado raíz de cada usuario con su perfil y configuración de empresa."
+    },
+    "/users/{userId}/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Subcolección privada de empleados pertenecientes exclusivamente a userId."
+    },
+    "/users/{userId}/payrolls/{payrollId}": {
+      "schema": { "$ref": "#/entities/PayrollReceipt" },
+      "description": "Subcolección privada de liquidaciones y recibos de sueldo pertenecientes exclusivamente a userId."
+    }
+  }
+}

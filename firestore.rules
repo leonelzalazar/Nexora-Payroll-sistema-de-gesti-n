@@ -1,0 +1,449 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Reusable hardened primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isNum(val) {
+      return val is int || val is float;
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function approxEqual(a, b) {
+      return (a - b) <= 0.02 && (b - a) <= 0.02;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function userExistsOrCreated(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        || existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function employeeExistsOrCreated(userId, employeeId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/employees/$(employeeId))
+        || existsAfter(/databases/$(database)/documents/users/$(userId)/employees/$(employeeId));
+    }
+
+    // -------------------------------------------------------------------------
+    // Pillar 2: Validation Blueprints (verbatim sync with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'displayName',
+          'email',
+          'companyName',
+          'companyTaxId',
+          'companyAddress',
+          'currencyCode',
+          'defaultOvertimeRate',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'displayName',
+          'email',
+          'companyName',
+          'companyTaxId',
+          'companyAddress',
+          'currencyCode',
+          'defaultOvertimeRate',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isStr(data.displayName, 1, 120)
+        && isStr(data.email, 3, 160)
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && isStr(data.companyName, 1, 120)
+        && isStr(data.companyTaxId, 0, 40)
+        && data.companyTaxId.matches('^[a-zA-Z0-9.\\-\\s]*$')
+        && isStr(data.companyAddress, 0, 180)
+        && data.currencyCode in ['ARS', 'USD', 'EUR', 'MXN', 'COP', 'CLP', 'PEN']
+        && isNum(data.defaultOvertimeRate)
+        && data.defaultOvertimeRate >= 1
+        && data.defaultOvertimeRate <= 5
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployee(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'dni',
+          'fullName',
+          'role',
+          'department',
+          'hourlyRate',
+          'defaultHours',
+          'defaultBonus',
+          'defaultDeduction',
+          'email',
+          'hireDate',
+          'status',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'dni',
+          'fullName',
+          'role',
+          'department',
+          'hourlyRate',
+          'defaultHours',
+          'defaultBonus',
+          'defaultDeduction',
+          'email',
+          'hireDate',
+          'status',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isStr(data.dni, 4, 24)
+        && data.dni.matches('^[a-zA-Z0-9.\\-]+$')
+        && isStr(data.fullName, 2, 120)
+        && isStr(data.role, 2, 100)
+        && isStr(data.department, 0, 80)
+        && isNum(data.hourlyRate)
+        && data.hourlyRate >= 0
+        && data.hourlyRate <= 10000000
+        && isNum(data.defaultHours)
+        && data.defaultHours >= 0
+        && data.defaultHours <= 744
+        && isNum(data.defaultBonus)
+        && data.defaultBonus >= 0
+        && data.defaultBonus <= 100000000
+        && isNum(data.defaultDeduction)
+        && data.defaultDeduction >= 0
+        && data.defaultDeduction <= 100000000
+        && isStr(data.email, 0, 160)
+        && data.email.matches('^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && isStr(data.hireDate, 0, 10)
+        && data.hireDate.matches('^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.status in ['active', 'inactive']
+        && isStr(data.notes, 0, 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayroll(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'receiptNumber',
+          'employeeId',
+          'employeeDni',
+          'employeeName',
+          'employeeRole',
+          'employeeDepartment',
+          'period',
+          'paymentDate',
+          'hourlyRate',
+          'regularHours',
+          'overtimeHours',
+          'overtimeMultiplier',
+          'bonus',
+          'bonusConcept',
+          'deduction',
+          'deductionConcept',
+          'regularPay',
+          'overtimePay',
+          'grossPay',
+          'netPay',
+          'notes',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'receiptNumber',
+          'employeeId',
+          'employeeDni',
+          'employeeName',
+          'employeeRole',
+          'employeeDepartment',
+          'period',
+          'paymentDate',
+          'hourlyRate',
+          'regularHours',
+          'overtimeHours',
+          'overtimeMultiplier',
+          'bonus',
+          'bonusConcept',
+          'deduction',
+          'deductionConcept',
+          'regularPay',
+          'overtimePay',
+          'grossPay',
+          'netPay',
+          'notes',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isStr(data.receiptNumber, 3, 40)
+        && data.receiptNumber.matches('^[A-Z0-9\\-]+$')
+        && isValidId(data.employeeId)
+        && isStr(data.employeeDni, 4, 24)
+        && data.employeeDni.matches('^[a-zA-Z0-9.\\-]+$')
+        && isStr(data.employeeName, 2, 120)
+        && isStr(data.employeeRole, 2, 100)
+        && isStr(data.employeeDepartment, 0, 80)
+        && isStr(data.period, 7, 7)
+        && data.period.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && isStr(data.paymentDate, 10, 10)
+        && data.paymentDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isNum(data.hourlyRate)
+        && data.hourlyRate >= 0
+        && data.hourlyRate <= 10000000
+        && isNum(data.regularHours)
+        && data.regularHours >= 0
+        && data.regularHours <= 744
+        && isNum(data.overtimeHours)
+        && data.overtimeHours >= 0
+        && data.overtimeHours <= 744
+        && isNum(data.overtimeMultiplier)
+        && data.overtimeMultiplier >= 1
+        && data.overtimeMultiplier <= 5
+        && isNum(data.bonus)
+        && data.bonus >= 0
+        && data.bonus <= 100000000
+        && isStr(data.bonusConcept, 0, 140)
+        && isNum(data.deduction)
+        && data.deduction >= 0
+        && data.deduction <= 100000000
+        && isStr(data.deductionConcept, 0, 140)
+        && isNum(data.regularPay)
+        && data.regularPay >= 0
+        && approxEqual(data.regularPay, data.regularHours * data.hourlyRate)
+        && isNum(data.overtimePay)
+        && data.overtimePay >= 0
+        && approxEqual(data.overtimePay, data.overtimeHours * data.hourlyRate * data.overtimeMultiplier)
+        && isNum(data.grossPay)
+        && data.grossPay >= 0
+        && approxEqual(data.grossPay, data.regularPay + data.overtimePay + data.bonus)
+        && isNum(data.netPay)
+        && data.netPay >= 0
+        && data.deduction <= data.grossPay
+        && approxEqual(data.netPay, data.grossPay - data.deduction)
+        && isStr(data.notes, 0, 400)
+        && data.status in ['issued', 'paid', 'void']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{userId}
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'companyName',
+          'companyTaxId',
+          'companyAddress',
+          'currencyCode',
+          'defaultOvertimeRate',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // Subcollection: /users/{userId}/employees/{employeeId}
+      // -----------------------------------------------------------------------
+      match /employees/{employeeId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(employeeId)
+          && existing().ownerId == request.auth.uid
+          && userExists(userId);
+
+        allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(employeeId)
+          && isValidEmployee(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExistsOrCreated(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(employeeId)
+          && isValidEmployee(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit employee record
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'dni',
+              'fullName',
+              'role',
+              'department',
+              'hourlyRate',
+              'defaultHours',
+              'defaultBonus',
+              'defaultDeduction',
+              'email',
+              'hireDate',
+              'status',
+              'notes',
+              'updatedAt'
+            ])
+            ||
+            // Action: Toggle active/inactive status only
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'updatedAt'
+            ])
+          )
+          && userExists(userId);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(employeeId)
+          && existing().ownerId == request.auth.uid
+          && userExists(userId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection: /users/{userId}/payrolls/{payrollId}
+      // -----------------------------------------------------------------------
+      match /payrolls/{payrollId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(payrollId)
+          && existing().ownerId == request.auth.uid
+          && userExists(userId);
+
+        allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(payrollId)
+          && isValidPayroll(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExistsOrCreated(userId)
+          && employeeExistsOrCreated(userId, incoming().employeeId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(payrollId)
+          && isValidPayroll(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && existing().status != 'void'
+          && incoming().ownerId == existing().ownerId
+          && incoming().employeeId == existing().employeeId
+          && incoming().receiptNumber == existing().receiptNumber
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Mark issued receipt as paid
+            (
+              existing().status == 'issued'
+              && incoming().status == 'paid'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'paymentDate',
+                'updatedAt'
+              ])
+            )
+            ||
+            // Action: Void an issued or paid receipt (terminal state)
+            (
+              (existing().status == 'issued' || existing().status == 'paid')
+              && incoming().status == 'void'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'notes',
+                'updatedAt'
+              ])
+            )
+          )
+          && userExists(userId);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(payrollId)
+          && existing().ownerId == request.auth.uid
+          && existing().status == 'void'
+          && userExists(userId);
+      }
+    }
+  }
+}

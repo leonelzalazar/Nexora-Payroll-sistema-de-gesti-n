@@ -1,0 +1,6 @@
+{
+  "name": "Nexora Payroll",
+  "description": "Sistema privado de gestión de nómina, empleados, cálculo exacto de sueldos y horas extras, recibos de sueldo en PDF, reportes y respaldos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
